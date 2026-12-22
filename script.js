@@ -57,43 +57,55 @@ function isValidToken(jwt) {
   })
 }
 
+const UPLOAD_HINT =
+  'Use the "Choose files" button to select PSC format .csv or .txt files from your computer to upload.'
+
+// File names, the user's email and server messages are shown with textContent,
+// never innerHTML, so a crafted file name can't inject HTML or script.
 function makeFiles(files) {
   clearForms()
-  const items = files.reduce(
-    (acc, cur) =>
-      acc +
-      '<tr><td width=375 style="color: #277e9f; font-weight: 700;">' +
-      cur.filename +
-      "</td><td>" +
-      cur.size +
-      "</td><td>" +
-      cur.modified +
-      "</td></tr>",
-    ""
-  )
-  const html =
-    '<div style="margin-bottom:10px;">Use the "Choose files" button to select PSC format .csv or .txt files from your computer to upload. </div>' +
-    '<table class="table"><thead class="thead-light"><tr><th>File Name</th><th>Size</th><th>Date</th></tr></thead><tbody>' +
-    items +
-    "</tbody></table>"
+
+  const intro = document.createElement("div")
+  intro.style.marginBottom = "10px"
+  intro.textContent = UPLOAD_HINT
+
+  // Static markup only; no server data goes into this string.
+  const table = document.createElement("table")
+  table.className = "table"
+  table.innerHTML =
+    '<thead class="thead-light"><tr><th>File Name</th><th>Size</th><th>Date</th></tr></thead><tbody></tbody>'
+  const tbody = table.querySelector("tbody")
+
+  files.forEach((file) => {
+    const row = tbody.insertRow()
+    const name = row.insertCell()
+    name.width = 375
+    name.style.color = "#277e9f"
+    name.style.fontWeight = "700"
+    name.textContent = file.filename
+    row.insertCell().textContent = file.size
+    row.insertCell().textContent = file.modified
+  })
+
   showForm("userUpload")
-  document.querySelector("#datafiles").innerHTML = html
+  document.querySelector("#datafiles").replaceChildren(intro, table)
 }
 
 function showMessage(msg, smalltxt) {
   showForm("statusInfo")
+
+  const heading = document.createElement("h4")
+  heading.className = "alert-heading"
+  heading.textContent = msg
+  const parts = [heading]
+
   if (smalltxt) {
-    msg =
-      '<h4 class="alert-heading">' +
-      msg +
-      "</h4>" +
-      "<hr><p>" +
-      smalltxt +
-      "</p>"
-  } else {
-    msg = '<h4 class="alert-heading">' + msg + "</h4>"
+    const detail = document.createElement("p")
+    detail.textContent = smalltxt
+    parts.push(document.createElement("hr"), detail)
   }
-  document.querySelector("#statusInfo").innerHTML = msg
+
+  document.querySelector("#statusInfo").replaceChildren(...parts)
 }
 
 function logOut() {
@@ -106,15 +118,12 @@ function loggedIn(res) {
   clearForms()
   let id = parseJwt(localStorage.getItem("RMIS"))
   showForm("userLoggedIn")
-  document.querySelector("#navbarDropdown").innerHTML = id.email
+  document.querySelector("#navbarDropdown").textContent = id.email
 
   if (res.length) {
     makeFiles(res)
   } else {
-    showMessage(
-      "No files uploaded",
-      'Use the "Choose files" button to select PSC format .csv or .txt files from your computer to upload.'
-    )
+    showMessage("No files uploaded", UPLOAD_HINT)
   }
 
   document.querySelector(".Uppy").innerHTML = ""
